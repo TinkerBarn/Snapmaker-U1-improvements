@@ -217,7 +217,7 @@ The printer may not reliably resolve its touchscreen system name through mDNS. T
 
 - An SSH session as `root`
 - `/usr/bin/python3` and Zeroconf 0.39.4
-- An active `zeroconf.py` whose SHA256 matches a state supported by the installer
+- The `zeroconf.py` already included in Snapmaker firmware, with a SHA256 matching a state supported by the installer. You do not need to upload or separately distribute this file.
 - A local network and client that support mDNS
 
 No firmware version compatibility is implied.
