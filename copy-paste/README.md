@@ -205,3 +205,37 @@ Also read the Paxx12 notes about data persistence:
 https://snapmakeru1-extended-firmware.pages.dev/data_persistence
 
 If you are unsure, check the Paxx12 documentation before updating firmware.
+
+
+## mDNS Fix
+
+### Problem and behavior
+
+The printer may not reliably resolve its touchscreen system name through mDNS. This community patch advertises an independent mDNS alias while retaining the original Snapmaker discovery registration. The touchscreen device name is preferred; Moonraker configuration is the fallback. Names are normalized to lowercase ASCII DNS labels, unsupported characters become hyphens, and labels are limited to 63 characters. `U1` becomes `u1.local` (also reachable as `U1.local`); `Workshop U1` becomes `workshop-u1.local`. The alias is synchronized when names or addresses change through the existing registration lifecycle. Updates are not independent of that lifecycle, and resolution is not guaranteed on every network.
+
+### Prerequisites
+
+- An SSH session as `root`
+- `/usr/bin/python3` and Zeroconf 0.39.4
+- An active `zeroconf.py` whose SHA256 matches a state supported by the installer
+- A local network and client that support mDNS
+
+No firmware version compatibility is implied.
+
+### Installation
+
+Ensure the printer is idle. Connect via SSH as root and paste the complete contents of [mDNS-fix](mDNS-fix). Follow the restart prompt. Moonraker must be restarted to load the newly installed code. Never restart it while printing.
+
+The installer detects existing Patch V2, checks supported SHA256 states, validates Python syntax, writes using atomic replacement, and offers an optional Moonraker restart. Installer V2.1 installs patch V2.
+
+### Verification
+
+From another device on the local network, try `ping U1.local`; on macOS, use `dns-sd -G v4v6 U1.local`. Replace `U1` with the normalized configured name. Ping tests ICMP reachability and does not by itself prove DNS resolution. After restart, the installer can display recent `zeroconf V2:` log entries.
+
+### Backups and firmware updates
+
+The original backup is `/home/lava/zeroconf.py.original`. When upgrading an existing V1 installation, `/home/lava/zeroconf.py.v1` is also saved. A V1 backup is only a potential manual fallback when that verified backup exists; the installer does not implement automatic rollback. Firmware updates may overwrite the patch. Reapply only when the compatibility checks accept the active file; never bypass them.
+
+### Limitations and background
+
+This is a community solution, not an official firmware fix. Multicast restrictions, name conflicts, or unsupported firmware can prevent success; future compatibility is not guaranteed. Background: [Snapmaker issue 15](https://github.com/Snapmaker/u1-moonraker/issues/15) and [Extended Firmware issue 975](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/issues/975).

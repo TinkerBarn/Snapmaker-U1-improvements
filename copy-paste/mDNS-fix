@@ -1,0 +1,511 @@
+/usr/bin/python3 - <<'PY'
+import hashlib
+import os
+import shutil
+import tempfile
+from pathlib import Path
+import zeroconf
+
+# ============================================================
+# Snapmaker U1 - Dynamic mDNS Patch V2.1 Installer
+#
+# Installer version: 2.1
+# mDNS implementation: V2 (unchanged)
+#
+# Supports:
+#   - Fresh installation after firmware update
+#   - Upgrade from known Patch V1
+#   - Detection of already installed Patch V2
+#   - Automatic original file backup
+#   - SHA256 and Python syntax validation
+#   - Atomic file replacement
+# ============================================================
+
+path = Path(
+    "/home/lava/moonraker/moonraker/components/zeroconf.py"
+)
+
+original = Path("/home/lava/zeroconf.py.original")
+backup_v1 = Path("/home/lava/zeroconf.py.v1")
+
+hash_original = (
+    "467e5d20c6b76fdaed6132c6e080ed899"
+    "95b0c39cd6768b4f23a19651d10254c"
+)
+
+hash_v1 = (
+    "10996172c687fa4f5f8a45df01b5d412"
+    "c7913700d5a250ae2f89340e28481ac7"
+)
+
+hash_v2 = (
+    "25c4f756b1ebe908b7bfa260d4409349b"
+    "c710db37213636885abbfb7808d9db6"
+)
+
+supported_zeroconf = "0.39.4"
+
+
+def sha256(file):
+    return hashlib.sha256(
+        file.read_bytes()
+    ).hexdigest()
+
+
+def abort(message):
+    raise SystemExit(f"ABORT: {message}")
+
+
+print("=" * 60)
+print("Snapmaker U1 - Dynamic mDNS Patch V2.1 Installer")
+print("=" * 60)
+
+
+# ============================================================
+# 1. Validate environment
+# ============================================================
+
+if os.geteuid() != 0:
+    abort("Please run this installer as root")
+
+if not path.is_file():
+    abort("Active zeroconf.py missing")
+
+print("Python Zeroconf version:", zeroconf.__version__)
+
+if zeroconf.__version__ != supported_zeroconf:
+    abort(
+        "Unsupported Zeroconf library version. "
+        f"Expected {supported_zeroconf}"
+    )
+
+active_hash = sha256(path)
+
+print("Active SHA256:", active_hash)
+
+
+# ============================================================
+# 2. Detect installed version
+# ============================================================
+
+if active_hash == hash_v2:
+    print("Patch V2 is already installed")
+
+    if original.is_file():
+        if sha256(original) == hash_original:
+            print("Original backup verified")
+        else:
+            print("WARNING: Original backup hash mismatch")
+    else:
+        print("WARNING: Original backup missing")
+
+    print("No changes required")
+    raise SystemExit(0)
+
+elif active_hash == hash_original:
+    print("Detected: Supported original firmware")
+
+elif active_hash == hash_v1:
+    print("Detected: Known Patch V1")
+
+else:
+    abort(
+        "Unknown zeroconf.py version. "
+        "Firmware compatibility must be checked first. "
+        "No files have been modified."
+    )
+
+
+# ============================================================
+# 3. Create or validate original backup
+# ============================================================
+
+if original.exists():
+
+    if not original.is_file():
+        abort("Original backup path is not a file")
+
+    if sha256(original) != hash_original:
+        abort("Existing original backup SHA256 mismatch")
+
+    print("Existing original backup verified")
+
+else:
+
+    if active_hash != hash_original:
+        abort(
+            "Original backup missing and active file "
+            "is not the original version"
+        )
+
+    shutil.copy2(path, original)
+
+    if sha256(original) != hash_original:
+        abort("Original backup verification failed")
+
+    print("Original backup created and verified")
+
+
+# ============================================================
+# 4. Preserve V1 if currently installed
+# ============================================================
+
+if active_hash == hash_v1:
+
+    if backup_v1.exists():
+
+        if not backup_v1.is_file():
+            abort("V1 backup path is not a file")
+
+        if sha256(backup_v1) != hash_v1:
+            abort("Existing V1 backup SHA256 mismatch")
+
+    else:
+        shutil.copy2(path, backup_v1)
+
+    if sha256(backup_v1) != hash_v1:
+        abort("V1 backup verification failed")
+
+    print("Patch V1 backed up and verified")
+
+
+# ============================================================
+# 5. Generate exact Patch V2 source
+# ============================================================
+
+source = original.read_text(encoding="utf-8")
+
+
+def replace_checked(old, new, expected=1):
+    global source
+
+    count = source.count(old)
+
+    if count != expected:
+        abort(
+            f"Expected {expected} matches, "
+            f"found {count}: {old}"
+        )
+
+    source = source.replace(old, new)
+
+
+# Add independent alias registration state.
+
+replace_checked(
+    "        self.runner = AsyncRunner(self.ip_version)",
+    """        self.runner = AsyncRunner(self.ip_version)
+
+        # Dynamic device-name mDNS registration (V2).
+        self.alias_zc: Optional[AsyncZeroconf] = None
+        self.alias_info: Optional[AsyncServiceInfo] = None
+        self.alias_key = None"""
+)
+
+
+# Register or synchronize the alias after each successful
+# original Snapmaker service registration.
+
+replace_checked(
+    "await self.runner.register_services([self.service_info])",
+    "await self._register_discovery_services()",
+    3
+)
+
+
+# Remove the alias during shutdown.
+
+replace_checked(
+    """        async with self.lock:
+            await self.runner.unregister_services([self.service_info])
+        if self.ssdp_server is not None:""",
+    """        async with self.lock:
+            await self._remove_mdns_alias()
+            await self.runner.unregister_services([self.service_info])
+        if self.ssdp_server is not None:"""
+)
+
+
+# Add dynamic hostname and lifecycle helpers.
+
+helper = '''
+    def _get_mdns_alias_hostname(self) -> str:
+        import re
+        import unicodedata
+
+        # The current display-configured device name is
+        # authoritative. Moonraker configuration is fallback.
+        candidates = (
+            self.zc_service_props.get("device_name"),
+            self.mdns_name,
+        )
+
+        for candidate in candidates:
+            if not isinstance(candidate, str):
+                continue
+
+            hostname = candidate.strip().rstrip(".")
+
+            if hostname.lower().endswith(".local"):
+                hostname = hostname[:-6]
+
+            hostname = unicodedata.normalize(
+                "NFKD", hostname
+            ).encode(
+                "ascii", "ignore"
+            ).decode("ascii")
+
+            hostname = hostname.lower()
+
+            # Convert spaces and unsupported characters.
+            hostname = re.sub(
+                r"[^a-z0-9-]+", "-", hostname
+            )
+
+            hostname = re.sub(
+                r"-+", "-", hostname
+            )
+
+            # DNS labels must not exceed 63 octets.
+            hostname = hostname.strip("-")[:63].rstrip("-")
+
+            if hostname:
+                return hostname
+
+        return ""
+
+    async def _register_discovery_services(self) -> None:
+        # Keep the original Snapmaker discovery unchanged.
+        try:
+            await self.runner.register_services(
+                [self.service_info]
+            )
+        finally:
+            # Synchronize independently of Snapmaker discovery.
+            await self._sync_mdns_alias()
+
+    async def _sync_mdns_alias(self) -> None:
+        hostname = self._get_mdns_alias_hostname()
+
+        addresses = tuple(
+            sorted(set(self.addresses))
+        )
+
+        if not hostname or not addresses:
+            await self._remove_mdns_alias()
+            return
+
+        fqdn = f"{hostname}.local."
+
+        # Do not duplicate the original Snapmaker hostname.
+        if fqdn.lower() == self.service_info.server.lower():
+            await self._remove_mdns_alias()
+            return
+
+        key = (fqdn, addresses)
+
+        # Avoid re-registration when hostname and addresses
+        # have not changed, e.g. WAN/LAN TXT updates.
+        if (
+            self.alias_key == key
+            and self.alias_zc is not None
+            and self.alias_info is not None
+        ):
+            return
+
+        # Remove the old name before advertising the new one.
+        await self._remove_mdns_alias()
+
+        service_type = "_http._tcp.local."
+
+        try:
+            info = AsyncServiceInfo(
+                service_type,
+                f"{hostname}.{service_type}",
+                addresses=list(addresses),
+                port=80,
+                properties={},
+                server=fqdn,
+            )
+
+            self.alias_zc = AsyncZeroconf(
+                ip_version=self.ip_version
+            )
+
+            task = await self.alias_zc.async_register_service(
+                info,
+                allow_name_change=False,
+                cooperating_responders=False,
+            )
+
+            self.alias_info = info
+
+            await task
+
+            self.alias_key = key
+
+            logging.info(
+                "zeroconf V2: registered dynamic hostname %s",
+                fqdn,
+            )
+
+        except Exception:
+            logging.exception(
+                "zeroconf V2: alias registration failed for %s",
+                fqdn,
+            )
+
+            await self._remove_mdns_alias()
+
+    async def _remove_mdns_alias(self) -> None:
+        zc = self.alias_zc
+        info = self.alias_info
+
+        self.alias_zc = None
+        self.alias_info = None
+        self.alias_key = None
+
+        if zc is None:
+            return
+
+        try:
+            if info is not None:
+                task = await zc.async_unregister_service(
+                    info
+                )
+
+                await task
+
+                logging.info(
+                    "zeroconf V2: unregistered hostname %s",
+                    info.server,
+                )
+
+        except Exception:
+            logging.exception(
+                "zeroconf V2: alias unregister failed"
+            )
+
+        finally:
+            try:
+                await zc.async_close()
+            except Exception:
+                logging.exception(
+                    "zeroconf V2: alias close failed"
+                )
+
+'''
+
+replace_checked(
+    "    async def _sn_watcher_loop(self) -> None:",
+    helper + "    async def _sn_watcher_loop(self) -> None:"
+)
+
+
+# ============================================================
+# 6. Validate generated source
+# ============================================================
+
+compile(source, str(path), "exec")
+
+print("Python syntax check: OK")
+
+payload = source.encode("utf-8")
+
+generated_hash = hashlib.sha256(payload).hexdigest()
+
+print("Generated SHA256:", generated_hash)
+
+if generated_hash != hash_v2:
+    abort(
+        "Generated Patch V2 SHA256 mismatch. "
+        "Active file has not been modified."
+    )
+
+print("Generated Patch V2 SHA256 verified")
+
+
+# ============================================================
+# 7. Atomic installation
+# ============================================================
+
+if sha256(path) != active_hash:
+    abort("Active file changed during installation")
+
+fd, temp_name = tempfile.mkstemp(
+    prefix=".zeroconf-v2-",
+    dir=str(path.parent)
+)
+
+try:
+
+    with os.fdopen(fd, "wb") as file:
+        file.write(payload)
+        file.flush()
+        os.fsync(file.fileno())
+
+    shutil.copystat(path, temp_name)
+
+    stat = path.stat()
+
+    os.chown(
+        temp_name,
+        stat.st_uid,
+        stat.st_gid
+    )
+
+    if sha256(Path(temp_name)) != hash_v2:
+        abort("Temporary file SHA256 mismatch")
+
+    os.replace(temp_name, path)
+
+finally:
+
+    if os.path.exists(temp_name):
+        os.unlink(temp_name)
+
+
+# ============================================================
+# 8. Final verification
+# ============================================================
+
+if sha256(path) != hash_v2:
+    abort("Installed file SHA256 mismatch")
+
+print("=" * 60)
+print("Patch V2 installed successfully")
+print("Installer version: 2.1")
+print("Installed SHA256:", sha256(path))
+print("Original backup:", original)
+
+if backup_v1.is_file():
+    print("V1 backup:", backup_v1)
+
+print("Moonraker has NOT been restarted")
+print("=" * 60)
+PY
+
+PATCH_RESULT=$?
+
+if [ "$PATCH_RESULT" -eq 0 ]; then
+    echo
+    printf "Restart Moonraker now? Printer must be idle! [y/N]: "
+    read -r RESTART_MOONRAKER
+
+    case "$RESTART_MOONRAKER" in
+        y|Y|yes|YES)
+            /etc/init.d/S61moonraker restart
+            sleep 10
+            echo
+            echo "=== Recent mDNS log entries ==="
+            grep "zeroconf V2:" \
+                /home/lava/printer_data/logs/moonraker.log \
+                | tail -10
+            ;;
+        *)
+            echo "Moonraker restart skipped."
+            ;;
+    esac
+else
+    echo "Installation aborted. Moonraker will not be restarted."
+fi

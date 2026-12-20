@@ -37,6 +37,18 @@ The benefit: common controls are easier to find, and the Fluidd page looks less 
 
 ---
 
+## mDNS Fix
+
+Addresses an issue where the Snapmaker U1 may not reliably resolve its system name via mDNS. The fix dynamically advertises an mDNS hostname based on the system name configured on the printer’s touchscreen. For example, a printer named `U1` can be reached using `U1.local` instead of its current IP address, provided the client and local network support mDNS.
+
+The fix is available as a self-contained SSH Copy & Paste installer and can be reapplied after compatible firmware updates.
+
+Installer version: V2.1. Installed patch version: V2.
+
+See the [mDNS Fix installation instructions](copy-paste/README.md#mdns-fix) and [installer](copy-paste/mDNS-fix).
+
+---
+
 ## Which version should I choose?
 
 There are four copy & paste installers. Choose only one.
