@@ -7,9 +7,9 @@ from pathlib import Path
 import zeroconf
 
 # ============================================================
-# Snapmaker U1 - Dynamic mDNS Patch V2.1 Installer
+# Snapmaker U1 - Dynamic mDNS Patch V2.3 Installer
 #
-# Installer version: 2.1
+# Installer version: 2.3
 # mDNS implementation: V2 (unchanged)
 #
 # Supports:
@@ -33,6 +33,12 @@ hash_original = (
     "95b0c39cd6768b4f23a19651d10254c"
 )
 
+# Verified original zeroconf.py from the newer firmware source layout.
+hash_original_updated = (
+    "f3809f891e71f6d935563319c03f65ff"
+    "d6db0479f54245e901cf67006480183d"
+)
+
 hash_v1 = (
     "10996172c687fa4f5f8a45df01b5d412"
     "c7913700d5a250ae2f89340e28481ac7"
@@ -41,6 +47,11 @@ hash_v1 = (
 hash_v2 = (
     "25c4f756b1ebe908b7bfa260d4409349b"
     "c710db37213636885abbfb7808d9db6"
+)
+
+hash_v2_updated = (
+    "0e7a3f7f5d6e828ccabd2450a0c91088"
+    "a9d8fa9b05d2fa90f4c5c1d891e20bf2"
 )
 
 supported_zeroconf = "0.39.4"
@@ -57,7 +68,7 @@ def abort(message):
 
 
 print("=" * 60)
-print("Snapmaker U1 - Dynamic mDNS Patch V2.1 Installer")
+print("Snapmaker U1 - Dynamic mDNS Patch V2.3 Installer")
 print("=" * 60)
 
 
@@ -88,11 +99,11 @@ print("Active SHA256:", active_hash)
 # 2. Detect installed version
 # ============================================================
 
-if active_hash == hash_v2:
+if active_hash in (hash_v2, hash_v2_updated):
     print("Patch V2 is already installed")
 
     if original.is_file():
-        if sha256(original) == hash_original:
+        if sha256(original) in (hash_original, hash_original_updated):
             print("Original backup verified")
         else:
             print("WARNING: Original backup hash mismatch")
@@ -102,16 +113,67 @@ if active_hash == hash_v2:
     print("No changes required")
     raise SystemExit(0)
 
-elif active_hash == hash_original:
+elif active_hash in (hash_original, hash_original_updated):
     print("Detected: Supported original firmware")
 
 elif active_hash == hash_v1:
     print("Detected: Known Patch V1")
 
 else:
+    # Report whether the updated firmware still has the exact code
+    # structure this patch expects. This is diagnostic only: a matching
+    # structure cannot prove runtime compatibility or produce the known
+    # Patch V2 checksum for a different source file.
+    compatibility_checks = (
+        (
+            "AsyncRunner initialization",
+            "        self.runner = AsyncRunner(self.ip_version)",
+            1,
+        ),
+        (
+            "Snapmaker service registration",
+            "await self.runner.register_services([self.service_info])",
+            3,
+        ),
+        (
+            "shutdown service cleanup",
+            "        async with self.lock:\n"
+            "            await self.runner.unregister_services([self.service_info])\n"
+            "        if self.ssdp_server is not None:",
+            1,
+        ),
+        (
+            "watcher insertion point",
+            "    async def _sn_watcher_loop(self) -> None:",
+            1,
+        ),
+    )
+
+    print("\nFirmware compatibility structure check:")
+    structure_compatible = True
+
+    try:
+        candidate_source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        abort(f"Cannot inspect active zeroconf.py: {error}")
+
+    for label, anchor, expected in compatibility_checks:
+        found = candidate_source.count(anchor)
+        state = "OK" if found == expected else "MISMATCH"
+        print(f"  {state}: {label}: expected {expected}, found {found}")
+        structure_compatible = structure_compatible and found == expected
+
+    if structure_compatible:
+        abort(
+            "Unknown zeroconf.py SHA256. Required code structure is present, "
+            "but this firmware version is not verified and generated Patch V2 "
+            "cannot be validated against its expected SHA256. "
+            "No files have been modified."
+        )
+
     abort(
-        "Unknown zeroconf.py version. "
-        "Firmware compatibility must be checked first. "
+        "Unknown zeroconf.py SHA256 and required code structure mismatch. "
+        "This firmware version is not compatible with this installer. "
         "No files have been modified."
     )
 
@@ -125,14 +187,18 @@ if original.exists():
     if not original.is_file():
         abort("Original backup path is not a file")
 
-    if sha256(original) != hash_original:
+    expected_original_hash = (
+        active_hash if active_hash in (hash_original, hash_original_updated)
+        else hash_original
+    )
+    if sha256(original) != expected_original_hash:
         abort("Existing original backup SHA256 mismatch")
 
     print("Existing original backup verified")
 
 else:
 
-    if active_hash != hash_original:
+    if active_hash not in (hash_original, hash_original_updated):
         abort(
             "Original backup missing and active file "
             "is not the original version"
@@ -140,7 +206,7 @@ else:
 
     shutil.copy2(path, original)
 
-    if sha256(original) != hash_original:
+    if sha256(original) != active_hash:
         abort("Original backup verification failed")
 
     print("Original backup created and verified")
@@ -416,7 +482,13 @@ generated_hash = hashlib.sha256(payload).hexdigest()
 
 print("Generated SHA256:", generated_hash)
 
-if generated_hash != hash_v2:
+expected_patch_hash = (
+    hash_v2_updated
+    if sha256(original) == hash_original_updated
+    else hash_v2
+)
+
+if generated_hash != expected_patch_hash:
     abort(
         "Generated Patch V2 SHA256 mismatch. "
         "Active file has not been modified."
@@ -454,7 +526,7 @@ try:
         stat.st_gid
     )
 
-    if sha256(Path(temp_name)) != hash_v2:
+    if sha256(Path(temp_name)) != expected_patch_hash:
         abort("Temporary file SHA256 mismatch")
 
     os.replace(temp_name, path)
@@ -469,12 +541,12 @@ finally:
 # 8. Final verification
 # ============================================================
 
-if sha256(path) != hash_v2:
+if sha256(path) != expected_patch_hash:
     abort("Installed file SHA256 mismatch")
 
 print("=" * 60)
 print("Patch V2 installed successfully")
-print("Installer version: 2.1")
+print("Installer version: 2.3")
 print("Installed SHA256:", sha256(path))
 print("Original backup:", original)
 
