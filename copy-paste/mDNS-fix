@@ -2,14 +2,25 @@
 import hashlib
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
+
+# When launched from Moonraker's components directory, the local
+# zeroconf.py would shadow the installed zeroconf package.
+working_directory = Path.cwd().resolve()
+sys.path = [
+    entry
+    for entry in sys.path
+    if Path(entry or ".").resolve() != working_directory
+]
+
 import zeroconf
 
 # ============================================================
-# Snapmaker U1 - Dynamic mDNS Patch V2.3 Installer
+# Snapmaker U1 - Dynamic mDNS Patch V2.5 Installer
 #
-# Installer version: 2.3
+# Installer version: 2.5
 # mDNS implementation: V2 (unchanged)
 #
 # Supports:
@@ -68,7 +79,7 @@ def abort(message):
 
 
 print("=" * 60)
-print("Snapmaker U1 - Dynamic mDNS Patch V2.3 Installer")
+print("Snapmaker U1 - Dynamic mDNS Patch V2.5 Installer")
 print("=" * 60)
 
 
@@ -489,9 +500,12 @@ expected_patch_hash = (
 )
 
 if generated_hash != expected_patch_hash:
+    print("Expected Patch V2 SHA256:", expected_patch_hash)
+    print("Source zeroconf.py SHA256:", sha256(original))
     abort(
-        "Generated Patch V2 SHA256 mismatch. "
-        "Active file has not been modified."
+        "Generated Patch V2 SHA256 mismatch. The installer text or source "
+        "does not match the verified version. Re-copy the complete installer "
+        "and try again. Active file has not been modified."
     )
 
 print("Generated Patch V2 SHA256 verified")
@@ -546,7 +560,7 @@ if sha256(path) != expected_patch_hash:
 
 print("=" * 60)
 print("Patch V2 installed successfully")
-print("Installer version: 2.3")
+print("Installer version: 2.5")
 print("Installed SHA256:", sha256(path))
 print("Original backup:", original)
 

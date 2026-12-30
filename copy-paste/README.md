@@ -226,7 +226,7 @@ No firmware version compatibility is implied.
 
 Ensure the printer is idle. Connect via SSH as root and paste the complete contents of [mDNS-fix](mDNS-fix). Follow the restart prompt. Moonraker must be restarted to load the newly installed code. Never restart it while printing.
 
-The installer detects existing Patch V2, checks supported SHA256 states, validates Python syntax, writes using atomic replacement, and offers an optional Moonraker restart. Installer V2.3 installs patch V2. It supports the verified updated firmware source as well as the earlier known source. For other unknown firmware files, it reports whether required source sections are present and stops without changes; matching structure alone does not establish compatibility.
+The installer detects existing Patch V2, checks supported SHA256 states, validates Python syntax, writes using atomic replacement, and offers an optional Moonraker restart. Installer V2.5 installs patch V2. It also avoids a Python import conflict when launched from Moonraker’s `components` directory, where the firmware file is named `zeroconf.py`. It supports the verified updated firmware source as well as the earlier known source. For other unknown firmware files, it reports whether required source sections are present and stops without changes; matching structure alone does not establish compatibility.
 
 ### Verification
 
