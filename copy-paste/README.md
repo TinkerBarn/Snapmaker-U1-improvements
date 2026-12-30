@@ -226,13 +226,13 @@ The printer may not reliably resolve its touchscreen system name through mDNS. T
 - The `zeroconf.py` already included in Snapmaker firmware, with a SHA256 matching a state supported by the installer. The installer supports the original known firmware source and the verified updated source with SHA256 beginning `f3809f89`. You do not need to upload or separately distribute this file.
 - A local network and client that support mDNS
 
-No firmware version compatibility is implied.
+Installer V2.6 was successfully tested on a Snapmaker U1 running Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d`. Other firmware builds are not automatically supported: the installer must accept the exact source SHA256 and Zeroconf library version.
 
 ### Installation
 
 Ensure the printer is idle. Connect via SSH as root and paste the complete contents of [mDNS-fix](mDNS-fix). Follow the restart prompt. Moonraker must be restarted to load the newly installed code. Never restart it while printing.
 
-The installer detects existing Patch V2, checks supported SHA256 states, validates Python syntax, writes using atomic replacement, and offers an optional Moonraker restart. Installer V2.5 installs patch V2. It also avoids a Python import conflict when launched from Moonraker’s `components` directory, where the firmware file is named `zeroconf.py`. It supports the verified updated firmware source as well as the earlier known source. For other unknown firmware files, it reports whether required source sections are present and stops without changes; matching structure alone does not establish compatibility.
+The installer detects existing Patch V2, checks supported SHA256 states, validates Python syntax, writes using atomic replacement, and offers an optional Moonraker restart. Installer V2.6 installs patch V2. V2.6 corrects the expected generated patch checksum for the newer verified firmware source; the mDNS V2 implementation itself is unchanged. It also avoids a Python import conflict when launched from Moonraker’s `components` directory, where the firmware file is named `zeroconf.py`. It supports the verified updated firmware source as well as the earlier known source. For other unknown firmware files, it reports whether required source sections are present and stops without changes; matching structure alone does not establish compatibility.
 
 ### Verification
 

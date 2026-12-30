@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-12-30 - mDNS Fix installer V2.6
+
+- Corrected the expected generated Patch V2 SHA256 for the newer verified firmware source. The mDNS Patch V2 implementation is unchanged.
+- Successfully tested on a Snapmaker U1 with Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d`.
+- Existing source and generated patch checksum checks, Python syntax validation, backup, and atomic replacement safeguards remain in place. Other firmware builds are supported only if the installer accepts their exact SHA256 and Zeroconf version.
+
 ## 2026-12-30 - Restore Fluidd camera dashboard controls
 
 **Firmware compatibility:** The updated Fluidd UI tweaks are compatible with Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d` (Version D verified on a real Snapmaker U1). Newer builds are expected to work as well if they retain the compatible Fluidd camera card structure, but have not yet been verified.

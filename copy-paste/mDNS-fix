@@ -18,9 +18,9 @@ sys.path = [
 import zeroconf
 
 # ============================================================
-# Snapmaker U1 - Dynamic mDNS Patch V2.5 Installer
+# Snapmaker U1 - Dynamic mDNS Patch V2.6 Installer
 #
-# Installer version: 2.5
+# Installer version: 2.6
 # mDNS implementation: V2 (unchanged)
 #
 # Supports:
@@ -61,8 +61,8 @@ hash_v2 = (
 )
 
 hash_v2_updated = (
-    "0e7a3f7f5d6e828ccabd2450a0c91088"
-    "a9d8fa9b05d2fa90f4c5c1d891e20bf2"
+    "c70ca10ce7cb8afa2208c64f8cc25f65"
+    "c6f7d931524b92c99afa53eef692d49a"
 )
 
 supported_zeroconf = "0.39.4"
@@ -79,7 +79,7 @@ def abort(message):
 
 
 print("=" * 60)
-print("Snapmaker U1 - Dynamic mDNS Patch V2.5 Installer")
+print("Snapmaker U1 - Dynamic mDNS Patch V2.6 Installer")
 print("=" * 60)
 
 
@@ -560,7 +560,7 @@ if sha256(path) != expected_patch_hash:
 
 print("=" * 60)
 print("Patch V2 installed successfully")
-print("Installer version: 2.5")
+print("Installer version: 2.6")
 print("Installed SHA256:", sha256(path))
 print("Original backup:", original)
 

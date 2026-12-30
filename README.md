@@ -43,7 +43,9 @@ Addresses an issue where the Snapmaker U1 may not reliably resolve its system na
 
 The fix is available as a self-contained SSH Copy & Paste installer and can be reapplied after compatible firmware updates.
 
-Installer version: V2.5. Installed patch version: V2. The installer uses the `zeroconf.py` file already included in Snapmaker firmware; you do not need to upload or distribute that source file.
+Installer version: V2.6. Installed patch version: V2. The installer uses the `zeroconf.py` file already included in Snapmaker firmware; you do not need to upload or distribute that source file.
+
+**Compatibility:** Installer V2.6 was successfully tested on Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d`. Installation on other firmware builds still requires a supported source SHA256 and Zeroconf version.
 
 See the [mDNS Fix installation instructions](copy-paste/README.md#mdns-fix) and [installer](copy-paste/mDNS-fix).
 
