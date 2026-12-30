@@ -22,6 +22,8 @@ Before you paste a script into SSH, make sure you selected the correct version a
 
 These installers require **Paxx12 Snapmaker U1 Extended Firmware**.
 
+**Firmware compatibility:** The updated Fluidd UI tweaks are compatible with Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d` (Version D verified on a real Snapmaker U1). Newer builds are expected to work as well if they retain the compatible Fluidd camera card structure, but have not yet been verified.
+
 Install the latest Paxx12 release first:
 
 https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/latest
@@ -152,6 +154,10 @@ host: 192.168.1.50
 Clicking the heater icon opens `http://192.168.1.50` in a new tab. Without a configured host, the entire DragonBreath row stays hidden. This button opens the heater's controls; it does not switch the heater on or off directly.
 
 ---
+
+## Missing controls below the cameras after a Fluidd update
+
+The installers support both older Fluidd camera cards with `#card-content` and newer cards with an expanded `.overflow-hidden` content container. The card can also be found via its camera components if the camera icon changes. If T0–T3 are visible but the controls below the camera feeds are missing after a firmware update, rerun the updated installer for your existing version and hard-reload Fluidd. Version D users should use the Version D installer, not `update-top-cover-ui` (which installs Version C without custom links).
 
 ## Installation steps
 

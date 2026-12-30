@@ -158,6 +158,8 @@ After enabling DragonBreath or changing its address, save the file and reload Fl
 
 These tweaks do **not** work with the original stock Snapmaker U1 firmware.
 
+**Firmware compatibility:** The updated Fluidd UI tweaks are compatible with Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d` (Version D verified on a real Snapmaker U1). Newer builds are expected to work as well if they retain the compatible Fluidd camera card structure, but have not yet been verified.
+
 Install the latest **Paxx12 Snapmaker U1 Extended Firmware** first:
 
 https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/latest

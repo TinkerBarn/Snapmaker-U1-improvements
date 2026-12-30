@@ -202,7 +202,7 @@
     });
   }
 
-  // Language-neutral Cameras card detection via SVG path
+  // Language-neutral Cameras card detection: legacy icon or camera components
   var CAMERA_ICON_PATH =
     "M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z";
 
@@ -212,6 +212,31 @@
       var h = headers[i];
       if (h.querySelector('svg path[d="' + CAMERA_ICON_PATH + '"]')) {
         return h.closest(".collapsable-card");
+      }
+    }
+    // Current Fluidd builds may change the camera icon. Identify the card
+    // by its actual camera components instead, never by translated text.
+    var cameras = document.querySelectorAll(".collapsable-card .camera-container");
+    var cameraCard = null;
+    for (var j = 0; j < cameras.length; j++) {
+      var candidate = cameras[j].closest(".collapsable-card");
+      if (cameraCard && candidate !== cameraCard) return null;
+      cameraCard = candidate;
+    }
+    return cameraCard;
+  }
+
+  function findCamerasContent(card) {
+    var legacy = card.querySelector("#card-content");
+    if (legacy && legacy.closest(".collapsable-card") === card) return legacy;
+
+    // Newer Fluidd AppCollapsableCard renders the expanded default slot as
+    // a direct .overflow-hidden child, without the former #card-content ID.
+    // Do not select nested camera containers or the collapsed-content slot.
+    if (card.classList.contains("collapsed")) return null;
+    for (var i = 0; i < card.children.length; i++) {
+      if (card.children[i].classList.contains("overflow-hidden")) {
+        return card.children[i];
       }
     }
     return null;
@@ -232,14 +257,15 @@
 
   function buildRow(label, button) {
     var row = document.createElement("div");
-    row.className = "row ma-2 align-center u1-led-row";
+    // Compact vertical spacing; keep the existing horizontal alignment.
+    row.className = "row mx-2 my-0 align-center u1-led-row";
 
     var left = document.createElement("div");
-    left.className = "text-body-1 col col-5 align-self-center";
+    left.className = "text-body-1 col col-5 align-self-center py-1";
     left.textContent = label;
 
     var right = document.createElement("div");
-    right.className = "ml-auto text-right col";
+    right.className = "ml-auto text-right col py-1";
 
     right.appendChild(button);
     row.appendChild(left);
@@ -315,7 +341,7 @@
     var card = findCamerasCard();
     if (!card) return;
 
-    var content = card.querySelector("#card-content");
+    var content = findCamerasContent(card);
     if (!content) return;
 
     if (content.querySelector(".u1-led-row")) {

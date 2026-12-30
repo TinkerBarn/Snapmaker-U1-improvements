@@ -1,5 +1,14 @@
 # Release notes
 
+## 2026-12-30 - Restore Fluidd camera dashboard controls
+
+**Firmware compatibility:** The updated Fluidd UI tweaks are compatible with Paxx12 firmware `2.2.0-paxx12-develop-cf0fc0d` (Version D verified on a real Snapmaker U1). Newer builds are expected to work as well if they retain the compatible Fluidd camera card structure, but have not yet been verified.
+
+- Fixed missing controls below the cameras in all four UI variants and the Version C UI updater when Fluidd no longer uses the `#card-content` ID. Camera detection also falls back to actual camera components if the header icon changes.
+- Existing toolchanger CSS, LED hardware configuration, macros and dashboard link behavior are unchanged.
+- Reduced vertical spacing of all camera dashboard controls using compact row margins and column padding; label and icon sizes remain unchanged.
+- Regression fixtures cover legacy and current camera card markup, a single or multiple cameras, repeated injection, and collapse/reopen.
+
 ## 2026-11-06 - Dynamic dashboard links and automatic Top Cover setup
 
 ### Highlights
